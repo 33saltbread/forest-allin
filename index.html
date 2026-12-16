@@ -39,6 +39,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
 .names .row input{flex:1}
 .names .row button{flex:0 0 auto;padding:8px 14px}
 .list{display:grid;gap:8px;margin:10px 0}
+.res.ann{border-left-color:#0b5cd5}
 .invite{background:var(--card);border-radius:16px;padding:14px 16px;margin:16px 0 4px;border:2px dashed var(--gold);text-align:center}.invite>span{display:block;font-size:13px;color:var(--mut)}.invite b{display:block;font-size:40px;letter-spacing:.18em;line-height:1.2;margin:2px 0}.invite small{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere;margin-bottom:10px;user-select:all}.invite .note{text-align:start}
 .list div{background:var(--card);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 /* table */
@@ -202,6 +203,9 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
 </main>
 
 
+<div class="ov" id="cfm" hidden role="dialog" aria-modal="true" aria-labelledby="cfmH">
+  <div class="sheet"><div class="top"><span class="dh" id="cfmH">게임에서 나갈까요?</span></div><p id="cfmMsg"></p><div class="row"><button class="alt" id="cfmNo">계속하기</button><button class="gold" id="cfmYes">나가기</button></div></div>
+</div>
 <div class="ov" id="rankOv" hidden role="dialog" aria-modal="true" aria-labelledby="rankH">
   <div class="sheet">
     <div class="top"><span class="dh" id="rankH">족보 순서</span><button class="alt" id="rankX">닫기</button></div>
@@ -455,7 +459,7 @@ function draw(s,v,o){
     const shown=s.res&&s.res.show.includes(j);
     let hc='';
     if(!p.o&&p.h.length){hc=shown?p.h.map(c=>cardH(c,wc.includes(c)&&s.res.w.includes(j)?'win':'dim')).join(''):(j===v&&o.mine?p.h.map(c=>cardH(c,p.f?'dim':'')).join(''):(p.f?'':back+back))}
-    const tag=p.o?'탈락':p.f?'폴드':p.a?'올인':(s.res&&s.res.w.includes(j)?'승리':'');
+    const tag=p.left?'나감':p.o?'탈락':p.f?'폴드':p.a?'올인':(s.res&&s.res.w.includes(j)?'승리':'');
     h+=`<div class="seat ${j===v&&o.mine?'mine':''} ${s.cur===j?'on':''} ${p.f||p.o?'fd':''} ${s.res&&s.res.w.includes(j)?'wn':''}" data-j="${j}" style="left:${x}%;top:${y}%">
       ${p.b?`<span class="bet ${Math.sin(ang)<-.3?'dn':''}" data-j="${j}">${chips(p.b,4)}<span>${p.b}</span></span>`:''}${s.d===j&&s.ph!=='over'?'<span class="dl">D</span>':''}
       <div class="who">${avatar(p,j)}<div><b>${esc(p.n)}</b><span class="cc">${coin}${p.c}</span>${tag?`<span class="tag">${tag}</span>`:''}</div></div>
@@ -468,6 +472,7 @@ function draw(s,v,o){
   animChips(s,tb,oldBet,oldPot);
 
   const me=s.p[v];let ph='',dk='';
+  if(s.ann)dk+=`<div class="res ann"><p>${esc(s.ann)}</p></div>`;
   if(s.res){const nw=s.res.w.length;dk+=`<div class="res">${s.res.l.slice(0,Math.max(1,nw)).map((t,i)=>`<p class="${i<nw?'w':''}">${esc(t)}</p>`).join('')}</div>`}
   else if(me&&!me.o&&me.h.length&&o.mine&&!me.f){
     const ev=best(me.h.concat(s.bd));
@@ -553,7 +558,7 @@ function drawSolo(){
 }
 
 /* ---------- online (P2P, PeerJS) ---------- */
-let room=null,myPeer=null,hostGame=null,hostCfg=null,hostBots=[],seen={},joinedHost=null,actN=0;
+let room=null,myPeer=null,hostGame=null,hostCfg=null,hostBots=[],seen={},joinedHost=null,actN=0,lastSt=null;
 const nick=()=>($('nick').value.trim()||'손님').slice(0,12);
 try{const v=localStorage.getItem('hd-nick');if(v)$('nick').value=v}catch(e){}
 $('nick').oninput=()=>{try{localStorage.setItem('hd-nick',$('nick').value)}catch(e){};if(!room)return;if(mode==='hostLobby')room.presence({k:'host',name:nick()});if(mode==='guest')room.presence({k:'seat',name:nick(),sit:joinedHost})};
@@ -572,59 +577,135 @@ function forGuest(pr,gid){
   return Object.assign({},pr,{st:Object.assign({},st,{p:st.p.map((q,j)=>q.id===gid||show.includes(j)?q:Object.assign({},q,{h:q.h.map(()=>0)}))})});
 }
 function makeNet(){
-  const N={peer:null,me:null,mine:{},others:{},conns:{},hostConn:null,host:false,code:null,dead:false,retry:0};
-  const notify=()=>{if(!N.dead)sync()};
+  const N={peer:null,me:null,mine:{},others:{},conns:{},pending:[],hostConn:null,host:false,code:null,dead:false,target:null,alias:null,claiming:false,alive:[],skip:new Set(),lostAt:0,first:true,seenAt:{},lastRx:0};
   N.peers=()=>N.me?[{peer:N.me,presence:N.mine,sameTab:true}].concat(Object.keys(N.others).map(id=>({peer:id,presence:N.others[id]}))):[];
+  N.isOn=id=>!!(N.conns[id]&&N.conns[id].open&&Date.now()-(N.seenAt[id]||0)<12000);
   N.sendList=()=>{for(const id in N.conns){const c=N.conns[id];if(!c.open)continue;
     try{c.send({t:'l',host:{id:N.me,pr:forGuest(N.mine,id)},peers:Object.keys(N.others).filter(x=>x!==id).map(x=>({id:x,pr:{k:N.others[x].k,name:N.others[x].name,sit:N.others[x].sit}}))})}catch(e){}}};
   N.presence=patch=>{N.mine=clean(Object.assign({},N.mine,patch));
     if(N.host)N.sendList();else if(N.hostConn&&N.hostConn.open){try{N.hostConn.send({t:'p',pr:N.mine})}catch(e){}}
     return Promise.resolve()};
-  N.close=()=>{N.dead=true;try{N.peer&&N.peer.destroy()}catch(e){}};
+  N.bye=()=>{const m={t:'bye'};if(N.host){for(const id in N.conns)try{N.conns[id].send(m)}catch(e){}}else if(N.hostConn&&N.hostConn.open)try{N.hostConn.send(m)}catch(e){}};
+  N.close=()=>{N.dead=true;try{N.peer&&N.peer.destroy()}catch(e){}try{N.alias&&N.alias.destroy()}catch(e){}};
+  N.accept=c=>{
+    const reg=()=>{N.conns[c.peer]=c;N.seenAt[c.peer]=Date.now();onGuestBack(c.peer);N.sendList()};
+    if(c.open)reg();else c.on('open',reg);
+    c.on('data',d=>{if(N.dead||!d)return;N.seenAt[c.peer]=Date.now();
+      if(d.t==='hb')return;
+      if(d.t==='p'&&d.pr&&typeof d.pr==='object'){N.conns[c.peer]=c;N.others[c.peer]=d.pr;N.sendList();sync()}
+      else if(d.t==='bye'){delete N.others[c.peer];N.sendList();onGuestLeft(c.peer);sync()}});
+    c.on('close',()=>{if(N.conns[c.peer]===c){delete N.conns[c.peer];delete N.others[c.peer];N.sendList();if(!N.dead)sync()}});
+    c.on('error',()=>{});
+  };
+  N.claim=()=>{if(N.dead||!N.host||N.alias||N.claiming||N.me===PFX+N.code)return;N.claiming=true;
+    const a=new Peer(PFX+N.code,peerOpt());
+    a.on('open',()=>{N.claiming=false;if(N.dead){try{a.destroy()}catch(e){}return}N.alias=a});
+    a.on('connection',N.accept);
+    a.on('error',e=>{if(N.alias===a)return;N.claiming=false;try{a.destroy()}catch(x){}setTimeout(N.claim,5000)})};
+  N.becomeHost=()=>{N.host=true;const hc=N.hostConn;N.hostConn=null;try{hc&&hc.close()}catch(e){}N.others={};N.conns={};
+    N.pending.splice(0).forEach(N.accept);N.claim()};
+  N.hb=setInterval(()=>{if(N.dead)return clearInterval(N.hb);const m={t:'hb'};
+    if(N.host){for(const id in N.conns)try{N.conns[id].open&&N.conns[id].send(m)}catch(e){}}
+    else if(N.hostConn&&N.hostConn.open){try{N.hostConn.send(m)}catch(e){}if(N.lastRx&&Date.now()-N.lastRx>12000&&N.onStale)N.onStale()}},4000);
   N.watch=()=>{N.peer.on('disconnected',()=>{if(!N.dead)setTimeout(()=>{try{if(!N.dead&&N.peer.disconnected)N.peer.reconnect()}catch(e){}},1500)})};
   return N;
 }
 function netHost(done,fail,tries=0){
   const N=makeNet();N.host=true;N.code=Array.from({length:4},()=>ABC[Math.floor(Math.random()*ABC.length)]).join('');
   N.peer=new Peer(PFX+N.code,peerOpt());
-  N.peer.on('open',id=>{N.me=id;N.watch();done(N)});
-  N.peer.on('error',e=>{if(N.me)return;N.close();if(e&&e.type==='unavailable-id'&&tries<4)netHost(done,fail,tries+1);else fail(e)});
-  N.peer.on('connection',c=>{
-    c.on('open',()=>{N.conns[c.peer]=c;N.sendList()});
-    c.on('data',d=>{if(d&&d.t==='p'&&d.pr&&typeof d.pr==='object'){N.others[c.peer]=d.pr;N.sendList();if(!N.dead)sync()}});
-    c.on('close',()=>{if(N.conns[c.peer]===c){delete N.conns[c.peer];delete N.others[c.peer];N.sendList();if(!N.dead)sync()}});
-    c.on('error',()=>{});
-  });
+  N.peer.on('open',id=>{if(N.me)return;N.me=id;N.watch();done(N)});
+  N.peer.on('error',e=>{if(N.me){if(e&&e.type==='unavailable-id')hostDisplaced();return}N.close();if(e&&e.type==='unavailable-id'&&tries<4)netHost(done,fail,tries+1);else fail(e)});
+  N.peer.on('connection',N.accept);
   return N;
 }
 function guestId(){let g='';try{g=sessionStorage.getItem('hd-gid')||''}catch(e){}
   if(!g){g=PFX+'g-'+Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('hd-gid',g)}catch(e){}}return g}
 function netJoin(code,done,fail){
-  const N=makeNet();N.code=code;let first=true,tries=0;
+  const N=makeNet();N.code=code;N.target=PFX+code;let tries=0;
+  const gone=why=>{if(N.dead||N.host)return;onHostGone(why)};
+  const lost=()=>{if(N.dead||N.host)return;if(!N.lostAt)N.lostAt=Date.now();N.others={};sync();
+    if(Date.now()-N.lostAt>25000)return gone('timeout');
+    setTimeout(()=>{if(!N.dead&&!N.host&&!(N.hostConn&&N.hostConn.open))dial()},3000)};
+  const dial=()=>{if(N.dead||N.host)return;const c=N.peer.connect(N.target,{reliable:true});N.hostConn=c;
+    setTimeout(()=>{if(N.hostConn===c&&!c.open&&!N.first){N.hostConn=null;lost()}},7000);
+    c.on('open',()=>{if(N.hostConn!==c)return;N.lostAt=0;N.lastRx=Date.now();if(N.first){N.first=false;done(N)}try{c.send({t:'p',pr:N.mine})}catch(e){}});
+    c.on('data',d=>{if(N.hostConn!==c||!d)return;N.lastRx=Date.now();if(d.t==='hb')return;
+      if(d.t==='bye')return gone('bye');
+      if(d.t!=='l'||!d.host)return;const o={};o[d.host.id]=d.host.pr||{};(d.peers||[]).forEach(p=>{if(p&&p.id&&p.id!==N.me)o[p.id]=p.pr||{}});
+      N.hostId=d.host.id;N.others=o;N.alive=Object.keys(o);if(!N.dead)sync()});
+    c.on('close',()=>{if(N.hostConn===c){N.hostConn=null;lost()}});c.on('error',()=>{})};
+  N.onStale=()=>{const c=N.hostConn;N.hostConn=null;N.lastRx=0;try{c&&c.close()}catch(e){}lost()};
+  N.retarget=id=>{N.target=id;N.hostId=id;N.lostAt=0;const hc=N.hostConn;N.hostConn=null;try{hc&&hc.close()}catch(e){}N.others={};dial()};
   const start=()=>{N.peer=new Peer(guestId(),peerOpt());
-    N.peer.on('open',id=>{N.me=id;N.watch();dial()});
+    N.peer.on('open',id=>{if(N.me)return;N.me=id;N.watch();dial()});
+    N.peer.on('connection',c=>{if(N.host)N.accept(c);else{N.pending.push(c);c.on('close',()=>{const i=N.pending.indexOf(c);if(i>=0)N.pending.splice(i,1)})}});
     N.peer.on('error',e=>{const t=e&&e.type;
       if(t==='unavailable-id'&&!N.me&&tries++<6){try{N.peer.destroy()}catch(x){}setTimeout(()=>{if(!N.dead)start()},2500);return}
-      if(t==='peer-unavailable'){if(first){N.close();fail(e)}else lost();return}
-      if(first&&!N.me){N.close();fail(e)}})};
-  const lost=()=>{if(N.dead)return;N.others={};sync();setTimeout(()=>{if(!N.dead&&!(N.hostConn&&N.hostConn.open))dial()},3000)};
-  const dial=()=>{if(N.dead)return;const c=N.peer.connect(PFX+code,{reliable:true});N.hostConn=c;
-    c.on('open',()=>{if(first){first=false;done(N)}try{c.send({t:'p',pr:N.mine})}catch(e){}});
-    c.on('data',d=>{if(!d||d.t!=='l'||!d.host)return;const o={};o[d.host.id]=d.host.pr||{};(d.peers||[]).forEach(p=>{if(p&&p.id&&p.id!==N.me)o[p.id]=p.pr||{}});N.others=o;if(!N.dead)sync()});
-    c.on('close',()=>{if(N.hostConn===c)lost()});c.on('error',()=>{})};
-  start();return N;
+      if(t==='peer-unavailable'){if(N.first){N.close();fail(e)}else if(String(e.message||'').includes(N.target))gone('gone');return}
+      if(N.first&&!N.me){N.close();fail(e)}})};
+  start();
+  setTimeout(()=>{if(N.first&&!N.dead){N.close();fail({type:'timeout'})}},20000);
+  return N;
 }
-function leaveNet(){if(room)room.close();room=null;myPeer=null}
+function leaveNet(){if(room)room.close();room=null;myPeer=null;clearTimeout(awayT);awayKey=null}
+
+/* ----- hand-over: when the host leaves, the next connected human takes the table ----- */
+function successor(){
+  const st=lastSt,old=room.hostId||room.target;if(!st)return null;
+  const alive=new Set(room.alive.concat([myPeer])),n=st.p.length,oi=Math.max(0,st.p.findIndex(q=>q.id===old));
+  for(let k=1;k<=n;k++){const q=st.p[(oi+k)%n];if(!q.bot&&!q.left&&q.id!==old&&alive.has(q.id)&&!room.skip.has(q.id))return q.id}
+  return null;
+}
+function onHostGone(why){
+  if(!room||room.host)return;
+  if(mode!=='guestGame'||!lastSt||lastSt.ph==='over'){const was=mode;leaveNet();joinedHost=null;mode='guestPick';netErr='호스트가 테이블을 닫았습니다. 새 테이블을 열거나 다른 코드로 참가해 주세요.';if(was==='guest'||was==='guestPick')renderLobby();else{show('lobby');renderLobby()}return}
+  room.skip.add(room.hostId||room.target);
+  const sid=successor();
+  if(!sid){leaveNet();$('dock').innerHTML='';$('panel').innerHTML='<div class="res"><p>호스트가 나갔고 이어받을 사람이 없어 게임이 끝났습니다.</p></div>';mode='ended';return}
+  if(sid===myPeer)return takeover();
+  const q=lastSt.p.find(p=>p.id===sid);joinedHost=sid;room.retarget(sid);
+  $('dock').innerHTML=`<div class="res"><p>호스트가 나가서 ${esc(q?q.n:'다른 사람')} 님이 테이블을 이어받는 중…</p></div>`;
+}
+function takeover(){
+  const old=room.hostId||room.target,s=JSON.parse(JSON.stringify(lastSt));room.becomeHost();
+  const oi=s.p.findIndex(q=>q.id===old),oldName=oi>=0?s.p[oi].n:'호스트';if(oi>=0)s.p[oi].left=1;
+  const mid=!['show','over','wait'].includes(s.ph);
+  if(mid)s.p.forEach(p=>{p.c+=p.t;p.t=0;p.b=0});
+  s.dk=[];s.res=null;s.cur=-1;
+  hostGame=s;hostCfg={chips:s.c0||1000,bb:s.bb};seen={};joinedHost=null;mode='host';
+  hostNewHand(s);
+  s.ann=`${oldName} 님이 나가서 ${nick()} 님이 테이블을 이어받았습니다.${mid?' 진행 중이던 핸드는 무효로 하고 건 칩을 돌려드렸습니다.':''}`;
+  hostPush();drawHost();
+}
+function onGuestLeft(id){const s=hostGame;if(!s||mode!=='host')return;const p=s.p.find(q=>q.id===id);if(p&&!p.bot){p.left=1;hostPush();drawHost()}}
+function onGuestBack(id){const s=hostGame;if(!s)return;const p=s.p.find(q=>q.id===id);if(p&&p.left&&!p.o)p.left=0;lostSince=0}
+let lostSince=0;
+function hostDisplaced(){if(mode!=='host'||!hostGame)return;hostGame.ann='연결이 끊긴 사이 다른 사람이 테이블을 이어받았습니다. 나가기를 누른 뒤 초대 링크로 다시 참가해 주세요.';drawHost()}
+function hostNewHand(s){s.p.forEach(p=>{if(p.left)p.o=1});s.ann='';newHand(s)}
+
+/* ----- a guest whose connection dropped is checked or folded after 20 s ----- */
+let awayKey=null,awayT=null;
+function awayStep(s){
+  const i=s.cur;
+  if(mode!=='host'||i<0||s.p[i].bot||s.p[i].id===myPeer){awayKey=null;clearTimeout(awayT);return}
+  const p=s.p[i],gone=p.left||!(room&&room.isOn(p.id)),key=s.hn+':'+s.q+':'+i;
+  if(!gone){if(awayKey===key){awayKey=null;clearTimeout(awayT);if(p.y&&p.y.startsWith('연결 끊김')){p.y='';hostPush();drawHost()}}return}
+  if(awayKey===key)return;awayKey=key;clearTimeout(awayT);
+  if(!p.left){p.y='연결 끊김 · 20초 뒤 자동 진행';hostPush();drawHost()}
+  awayT=setTimeout(()=>{if(s!==hostGame||mode!=='host'||s.hn+':'+s.q+':'+s.cur!==key)return;
+    if(!act(s,i,'check'))act(s,i,'fold');p.y=p.left?'자리를 떠났어요':'자동 진행됨';awayKey=null;hostPush();drawHost()},p.left?1200:20000);
+}
 
 function peers(){return room?room.peers():[]}
 function sync(){
   if(!room)return;const me=peers().find(p=>p.sameTab);if(me)myPeer=me.peer;
+  if(!room.host&&room.hostId&&joinedHost!==room.hostId&&(mode==='guest'||mode==='guestGame')){joinedHost=room.hostId;if(mode==='guest')room.presence({sit:joinedHost})}
   if(mode==='hostLobby'||mode==='guestPick'||mode==='guest')renderLobby();
   if(mode==='host')hostTick();
   if(mode==='guestGame'||mode==='guest')guestTick();
 }
 function pubState(s){const{dk,...rest}=s;return rest}
-function hostPush(){if(room)room.presence({k:'host',name:nick(),st:pubState(hostGame)})}
+function hostPush(){if(room&&hostGame)room.presence({k:'host',name:nick(),st:pubState(hostGame)})}
 const inviteURL=()=>location.origin+location.pathname+'?t='+(room&&room.code||'');
 
 function renderLobby(){
@@ -645,13 +726,13 @@ function renderLobby(){
     $('copyInv').onclick=()=>{const u=inviteURL(),ok=()=>$('invMsg').textContent='링크를 복사했습니다. 카카오톡 대화방에 붙여 넣어 보내세요.';
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,()=>$('invMsg').textContent='복사가 막혔습니다. 위 주소를 길게 눌러 복사해 주세요.');else $('invMsg').textContent='위 주소를 길게 눌러 복사해 주세요.'};
     $('shareInv').onclick=()=>{const u=inviteURL();if(navigator.share)navigator.share({title:'숲속 올인 클럽',text:`${nick()} 님의 홀덤 테이블에 앉으세요! 코드 ${room.code}`,url:u}).catch(()=>{});else $('copyInv').onclick()};
-    $('closeT').onclick=()=>{leaveNet();hostBots=[];mode='guestPick';renderLobby()};
+    $('closeT').onclick=()=>{room.bye();const r=room;room=null;setTimeout(()=>r.close(),300);hostBots=[];mode='guestPick';renderLobby()};
     return;
   }
   if(mode==='guest'){
     const hp=P.find(p=>p.peer===joinedHost&&p.presence&&p.presence.k==='host');
     h+=`<div class="res"><p>${hp?esc(hp.presence.name||'호스트')+' 님 테이블에 앉았습니다. 호스트가 시작하기를 기다리는 중…':'호스트와 다시 연결하는 중…'}</p></div><div class="row"><button class="alt" id="standUp">일어나기</button></div>`;
-    $('lobbyBody').innerHTML=h;$('standUp').onclick=()=>{leaveNet();joinedHost=null;mode='guestPick';renderLobby()};return;
+    $('lobbyBody').innerHTML=h;$('standUp').onclick=()=>{if(room)room.bye();const r=room;room=null;setTimeout(()=>r&&r.close(),300);joinedHost=null;mode='guestPick';renderLobby()};return;
   }
   const kept=$('jcode')?$('jcode').value:inviteCode;
   h+=inviteCode?`<div class="invite"><span>초대받은 테이블</span><b>${esc(inviteCode)}</b><div class="row"><button class="gold" id="joinInv" ${busy?'disabled':''}>이 테이블에 앉기</button></div></div>`:'';
@@ -662,7 +743,7 @@ function renderLobby(){
   $('lobbyBody').innerHTML=h;$('jcode').value=kept||'';
   const join=c=>{c=cleanCode(c);if(c.length<4){netErr='테이블 코드 4자리를 확인해 주세요.';renderLobby();return}
     busy=true;netErr='테이블을 찾는 중…';renderLobby();
-    netJoin(c,N=>{busy=false;netErr='';room=N;myPeer=N.me;joinedHost=PFX+c;mode='guest';room.presence({k:'seat',name:nick(),sit:joinedHost});renderLobby()},
+    netJoin(c,N=>{busy=false;netErr='';room=N;myPeer=N.me;joinedHost=PFX+c;lastSt=null;mode='guest';room.presence({k:'seat',name:nick(),sit:joinedHost});renderLobby()},
       e=>{busy=false;netErr=e&&e.type==='peer-unavailable'?`코드 ${c} 테이블을 찾지 못했습니다. 호스트가 테이블을 열어 둔 상태인지, 코드가 맞는지 확인해 주세요.`:'연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';renderLobby()})};
   if($('joinInv'))$('joinInv').onclick=()=>join(inviteCode);
   $('joinCode').onclick=()=>join($('jcode').value);
@@ -674,8 +755,8 @@ function startHost(){
   const P=peers(),seats=P.filter(p=>!p.sameTab&&p.presence&&p.presence.k==='seat'&&p.presence.sit===myPeer).slice(0,7);hostBots=hostBots.slice(0,7-seats.length);
   const pl=[{id:myPeer,name:nick()}].concat(seats.map(p=>({id:p.peer,name:String(p.presence.name||'손님').slice(0,12)}))).concat(botList(hostBots));
   const chips=Math.max(10,+$('ochips').value||1000),bb=Math.max(2,+$('oblind').value||20);
-  hostCfg={chips,bb};hostGame=newGame(pl,chips,bb);seen={};seats.forEach(p=>{const a=p.presence.act;seen[p.peer]=a&&a.n||0});
-  newHand(hostGame);mode='host';show('game');hostPush();drawHost();
+  hostCfg={chips,bb};hostGame=newGame(pl,chips,bb);hostGame.c0=chips;seen={};seats.forEach(p=>{const a=p.presence.act;seen[p.peer]=a&&a.n||0});
+  hostNewHand(hostGame);mode='host';show('game');hostPush();drawHost();
 }
 function hostTick(){
   const s=hostGame;if(!s)return;let ch=false;
@@ -684,31 +765,57 @@ function hostTick(){
     if(+a.n>(seen[p.peer]||0)){seen[p.peer]=+a.n;const i=s.p.findIndex(q=>q.id===p.peer);
       if(i>=0&&a.q===s.q&&act(s,i,String(a.a),+a.v))ch=true}
   }
-  if(ch){hostPush();drawHost()}
+  if(ch){hostPush();drawHost()}else awayStep(s);
 }
 function drawHost(){
-  if(mode!=='host')return;const s=hostGame;cheer(s);tally('online',s,0);statMode='online';renderStats();
-  draw(s,0,{mine:true,canAct:true,canNext:true,
-    onAct:(a,to)=>{if(act(s,0,a,to)){hostPush();drawHost()}},
-    onNext:()=>{newHand(s);hostPush();drawHost()},
-    onAgain:()=>{hostGame=newGame(s.p.map(p=>p.bot?botList([p.k])[0]:{id:p.id,name:p.n}),hostCfg.chips,hostCfg.bb);newHand(hostGame);hostPush();drawHost()}});
+  if(mode!=='host')return;const s=hostGame,hi=Math.max(0,s.p.findIndex(q=>q.id===myPeer));cheer(s);tally('online',s,hi);statMode='online';renderStats();
+  draw(s,hi,{mine:true,canAct:true,canNext:true,
+    onAct:(a,to)=>{if(act(s,hi,a,to)){hostPush();drawHost()}},
+    onNext:()=>{hostNewHand(s);hostPush();drawHost()},
+    onAgain:()=>{hostGame=newGame(s.p.filter(p=>!p.left).map(p=>p.bot?botList([p.k])[0]:{id:p.id,name:p.n}),hostCfg.chips,hostCfg.bb);hostGame.c0=hostCfg.chips;hostNewHand(hostGame);hostPush();drawHost()}});
   botStep(s,()=>{hostPush();drawHost()});
+  awayStep(s);
 }
 function guestTick(){
   const hp=peers().find(p=>p.peer===joinedHost);
   const st=hp&&hp.presence&&hp.presence.st;
-  if(!st||!Array.isArray(st.p)){if(mode==='guestGame'){$('dock').innerHTML='';$('panel').innerHTML=`<div class="res"><p>${hp?'호스트가 테이블을 정리했습니다.':'호스트와 다시 연결하는 중…'}</p></div>`}return}
+  if(!st||!Array.isArray(st.p)){if(mode==='guestGame'){$('dock').innerHTML=`<div class="res"><p>${hp?'호스트가 테이블을 정리했습니다.':'호스트와 다시 연결하는 중…'}</p></div>`}return}
   const v=st.p.findIndex(q=>q.id===myPeer);
   if(v<0){if(mode==='guestGame'){$('dock').innerHTML='';$('panel').innerHTML='<div class="res"><p>이번 게임에는 자리가 없습니다.</p></div>'}return}
+  lastSt=st;
   if(mode==='guest'){mode='guestGame';show('game')}
   tally('online',st,v);statMode='online';renderStats();
   draw(st,v,{mine:true,canAct:true,canNext:false,onAct:(a,to)=>{actN=Math.max(actN+1,Date.now());room.presence({act:{n:actN,q:st.q,a,v:to}});$('dock').querySelectorAll('button').forEach(b=>b.disabled=true)}});
 }
 
+/* ----- leaving: ask first, then hand the table over ----- */
+function askLeave(){
+  if(mode==='host'&&hostGame){
+    const heirs=hostGame.p.filter(p=>!p.bot&&!p.left&&p.id!==myPeer&&room&&room.isOn(p.id));
+    $('cfmMsg').textContent=heirs.length?`나가면 ${heirs[0].n} 님이 테이블을 이어받아 남은 사람들끼리 게임이 계속됩니다. 진행 중인 핸드는 무효가 되고 건 칩은 돌려줍니다.`:'함께하는 친구가 없어 나가면 게임이 끝납니다.';
+  }else if(mode==='guestGame'){$('cfmMsg').textContent='나가면 이번 게임의 내 자리는 자동으로 폴드 처리되고, 다음 핸드부터 빠집니다.'}
+  else return doLeave();
+  cfmFrom=document.activeElement;$('cfm').hidden=false;$('cfmNo').focus();
+}
+let cfmFrom=null;
+function closeCfm(){$('cfm').hidden=true;if(cfmFrom&&cfmFrom.focus)cfmFrom.focus()}
+function doLeave(){$('cfm').hidden=true;clearTimeout(botT);botKey=null;
+  if(mode==='solo'){mode='';show('home');return}
+  if(room){room.bye();const r=room;room=null;setTimeout(()=>r.close(),300)}
+  clearTimeout(awayT);awayKey=null;myPeer=null;mode='';hostGame=null;joinedHost=null;lastSt=null;show('home')}
+$('cfmYes').onclick=doLeave;$('cfmNo').onclick=closeCfm;$('cfm').onclick=e=>{if(e.target.id==='cfm')closeCfm()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cfm').hidden)closeCfm()});
+
 $('goOnline').onclick=()=>{mode='guestPick';netErr='';show('lobby');renderLobby()};
-$('quit').onclick=()=>{clearTimeout(botT);botKey=null;if(mode==='solo'){mode='';show('home');return}leaveNet();mode='';hostGame=null;joinedHost=null;show('home')};
-document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{leaveNet();mode='';joinedHost=null;show('home')});
-setInterval(()=>{if(mode==='host'&&hostGame)hostPush()},4000);
+$('quit').onclick=askLeave;
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{if(room){room.bye();const r=room;room=null;setTimeout(()=>r.close(),300)}myPeer=null;mode='';joinedHost=null;show('home')});
+setInterval(()=>{
+  if(mode!=='host'||!hostGame)return;hostPush();awayStep(hostGame);
+  const s=hostGame,humans=s.p.filter(p=>!p.bot&&!p.left&&!p.o&&p.id!==myPeer);
+  if(humans.length&&!humans.some(p=>room&&room.isOn(p.id))){if(!lostSince)lostSince=Date.now();
+    else if(Date.now()-lostSince>30000&&!s.ann){s.ann='친구들과 연결이 모두 끊겼습니다. 친구가 같은 링크로 다시 들어오면 원래 자리로 돌아옵니다.';drawHost()}}
+  else lostSince=0;
+},4000);
 
 if(typeof Peer==='function'){
   $('goOnline').disabled=false;$('goOnline').textContent=inviteCode?`초대받은 테이블 ${inviteCode}에 앉기`:'온라인 로비';
