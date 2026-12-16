@@ -40,6 +40,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
 .names .row button{flex:0 0 auto;padding:8px 14px}
 .list{display:grid;gap:8px;margin:10px 0}
 .res.ann{border-left-color:#0b5cd5}
+.res.req{border-left-color:#d0021b;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px}.res.req p{flex:1;margin:0;font-size:14px;line-height:1.3}.res.req .row{flex:0 0 auto;width:auto;margin:0;gap:6px}.res.req button{flex:0 0 auto;width:auto;min-height:44px;padding:0 12px;font-size:14px}.qnote{margin:0 0 8px}
 .invite{background:var(--card);border-radius:16px;padding:14px 16px;margin:16px 0 4px;border:2px dashed var(--gold);text-align:center}.invite>span{display:block;font-size:13px;color:var(--mut)}.invite b{display:block;font-size:40px;letter-spacing:.18em;line-height:1.2;margin:2px 0}.invite small{display:block;font-size:13px;color:var(--mut);overflow-wrap:anywhere;margin-bottom:10px;user-select:all}.invite .note{text-align:start}
 .list div{background:var(--card);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 /* table */
@@ -681,7 +682,52 @@ function onGuestLeft(id){const s=hostGame;if(!s||mode!=='host')return;const p=s.
 function onGuestBack(id){const s=hostGame;if(!s)return;const p=s.p.find(q=>q.id===id);if(p&&p.left&&!p.o)p.left=0;lostSince=0}
 let lostSince=0;
 function hostDisplaced(){if(mode!=='host'||!hostGame)return;hostGame.ann='연결이 끊긴 사이 다른 사람이 테이블을 이어받았습니다. 나가기를 누른 뒤 초대 링크로 다시 참가해 주세요.';drawHost()}
-function hostNewHand(s){s.p.forEach(p=>{if(p.left)p.o=1});s.ann='';newHand(s)}
+function hostNewHand(s){s.p.forEach(p=>{if(p.left)p.o=1});const note=admit(s);s.ann='';newHand(s);if(note)s.ann=note}
+
+/* ----- joining mid-game: the host approves, the newcomer sits at the next hand with the average stack ----- */
+function admit(s){
+  const q=(s.jq||[]).filter(x=>room&&room.isOn(x.id));s.jq=[];if(!q.length)return '';
+  const notes=[],drop=j=>{s.p.splice(j,1);if(j<=s.d)s.d--};
+  for(const x of q){
+    const j0=s.p.findIndex(p=>p.id===x.id);if(j0>=0){if(!s.p[j0].left&&!s.p[j0].o)continue;drop(j0)}
+    for(let j=s.p.length-1;j>=0&&s.p.length>=8;j--)if(s.p[j].left||(s.p[j].bot&&s.p[j].o))drop(j);
+    let gave='';
+    if(s.p.length>=8){const bots=s.p.map((p,j)=>[p,j]).filter(a=>a[0].bot&&!a[0].o);
+      if(!bots.length){s.jq.push(x);notes.push(`${x.n} 님은 자리가 없어 대기 중입니다`);continue}
+      bots.sort((a,b)=>a[0].c-b[0].c);gave=bots[0][0].n;drop(bots[0][1])}
+    const live=s.p.filter(p=>!p.o),avg=live.length?Math.round(live.reduce((a,p)=>a+p.c,0)/live.length):(s.c0||1000);
+    s.p.push({id:x.id,n:x.n,k:'',bot:0,st:'',tg:0,c:Math.max(s.bb,avg),h:[],b:0,t:0,f:0,a:0,ac:0,o:0});
+    notes.push(`${x.n} 님이 평균 칩 ${Math.max(s.bb,avg)}개로 참여했습니다`+(gave?` (${gave} 님이 자리를 비켜 주었습니다)`:''));
+  }
+  return notes.join(' · ');
+}
+function joinReqs(s){
+  if(!s)return[];s.jq=s.jq||[];s.dn=s.dn||{};
+  return peers().filter(p=>{if(p.sameTab||!p.presence||!p.presence.want||!room.isOn(p.peer))return false;
+    const e=s.p.find(q=>q.id===p.peer);if(e&&!e.left)return false;
+    return !s.jq.some(x=>x.id===p.peer)&&s.dn[p.peer]!==p.presence.want});
+}
+let reqSig='';
+function hostReqUI(s){
+  const R=joinReqs(s),Q=s.jq||[];reqSig=R.map(p=>p.peer+p.presence.want).join()+'|'+Q.map(x=>x.id).join();
+  if(!R.length&&!Q.length)return;
+  let h='';
+  if(R.length){const p=R[0];h+=`<div class="res req"><p><b>${esc(String(p.presence.name||'손님').slice(0,12))}</b> 님이 게임 참여를 원합니다${R.length>1?` (외 ${R.length-1}명)`:''}</p><div class="row"><button class="gold" id="reqOk">앉히기</button><button class="alt" id="reqNo">거절</button></div></div>`}
+  if(Q.length)h+=`<p class="note qnote">다음 핸드부터 앉음: ${Q.map(x=>esc(x.n)).join(', ')}</p>`;
+  $('dock').insertAdjacentHTML('afterbegin',h);
+  if(R.length){const p=R[0];
+    $('reqOk').onclick=()=>{s.jq.push({id:p.peer,n:String(p.presence.name||'손님').slice(0,12)});hostPush();drawHost()};
+    $('reqNo').onclick=()=>{s.dn[p.peer]=p.presence.want;hostPush();drawHost()}}
+}
+function spectate(st){
+  if(mode==='guest'){mode='guestGame';show('game')}
+  lastSt=st;draw(st,0,{mine:false,canAct:false,canNext:false});
+  const want=room&&room.mine.want,queued=(st.jq||[]).some(x=>x.id===myPeer),no=want&&st.dn&&st.dn[myPeer]===want;
+  if(!want&&!no&&room){room.presence({want:Date.now()});return spectate(st)}
+  const msg=queued?'승인됐습니다. 다음 핸드부터 평균 칩을 받고 앉습니다.':no?'호스트가 이번에는 참여를 거절했습니다.':'관전 중입니다. 다음 핸드부터 앉을 수 있도록 호스트에게 참여를 요청했습니다.';
+  $('dock').insertAdjacentHTML('afterbegin',`<div class="res ann"><p>${msg}</p>${no?'<div class="row"><button class="gold" id="reqAgain">다시 요청</button></div>':''}</div>`);
+  if(no)$('reqAgain').onclick=()=>{room.presence({want:Date.now()})};
+}
 
 /* ----- a guest whose connection dropped is checked or folded after 20 s ----- */
 let awayKey=null,awayT=null;
@@ -765,6 +811,7 @@ function hostTick(){
     if(+a.n>(seen[p.peer]||0)){seen[p.peer]=+a.n;const i=s.p.findIndex(q=>q.id===p.peer);
       if(i>=0&&a.q===s.q&&act(s,i,String(a.a),+a.v))ch=true}
   }
+  if(!ch){const R=joinReqs(s),sig=R.map(p=>p.peer+p.presence.want).join()+'|'+(s.jq||[]).map(x=>x.id).join();if(sig!==reqSig)ch=true}
   if(ch){hostPush();drawHost()}else awayStep(s);
 }
 function drawHost(){
@@ -772,7 +819,8 @@ function drawHost(){
   draw(s,hi,{mine:true,canAct:true,canNext:true,
     onAct:(a,to)=>{if(act(s,hi,a,to)){hostPush();drawHost()}},
     onNext:()=>{hostNewHand(s);hostPush();drawHost()},
-    onAgain:()=>{hostGame=newGame(s.p.filter(p=>!p.left).map(p=>p.bot?botList([p.k])[0]:{id:p.id,name:p.n}),hostCfg.chips,hostCfg.bb);hostGame.c0=hostCfg.chips;hostNewHand(hostGame);hostPush();drawHost()}});
+    onAgain:()=>{hostGame=newGame(s.p.filter(p=>!p.left).map(p=>p.bot?botList([p.k])[0]:{id:p.id,name:p.n}),hostCfg.chips,hostCfg.bb);hostGame.c0=hostCfg.chips;hostGame.jq=s.jq||[];hostGame.dn=s.dn||{};hostNewHand(hostGame);hostPush();drawHost()}});
+  hostReqUI(s);
   botStep(s,()=>{hostPush();drawHost()});
   awayStep(s);
 }
@@ -781,7 +829,8 @@ function guestTick(){
   const st=hp&&hp.presence&&hp.presence.st;
   if(!st||!Array.isArray(st.p)){if(mode==='guestGame'){$('dock').innerHTML=`<div class="res"><p>${hp?'호스트가 테이블을 정리했습니다.':'호스트와 다시 연결하는 중…'}</p></div>`}return}
   const v=st.p.findIndex(q=>q.id===myPeer);
-  if(v<0){if(mode==='guestGame'){$('dock').innerHTML='';$('panel').innerHTML='<div class="res"><p>이번 게임에는 자리가 없습니다.</p></div>'}return}
+  if(v<0||st.p[v].left){if(st.ph==='wait'&&mode==='guest')return;return spectate(st)}
+  if(room&&room.mine.want)room.presence({want:null});
   lastSt=st;
   if(mode==='guest'){mode='guestGame';show('game')}
   tally('online',st,v);statMode='online';renderStats();
@@ -793,7 +842,7 @@ function askLeave(){
   if(mode==='host'&&hostGame){
     const heirs=hostGame.p.filter(p=>!p.bot&&!p.left&&p.id!==myPeer&&room&&room.isOn(p.id));
     $('cfmMsg').textContent=heirs.length?`나가면 ${heirs[0].n} 님이 테이블을 이어받아 남은 사람들끼리 게임이 계속됩니다. 진행 중인 핸드는 무효가 되고 건 칩은 돌려줍니다.`:'함께하는 친구가 없어 나가면 게임이 끝납니다.';
-  }else if(mode==='guestGame'){$('cfmMsg').textContent='나가면 이번 게임의 내 자리는 자동으로 폴드 처리되고, 다음 핸드부터 빠집니다.'}
+  }else if(mode==='guestGame'&&lastSt&&lastSt.p.some(p=>p.id===myPeer&&!p.left&&!p.o)){$('cfmMsg').textContent='나가면 이번 게임의 내 자리는 자동으로 폴드 처리되고, 다음 핸드부터 빠집니다.'}
   else return doLeave();
   cfmFrom=document.activeElement;$('cfm').hidden=false;$('cfmNo').focus();
 }
