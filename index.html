@@ -157,6 +157,17 @@ select{width:100%;min-height:44px;font:inherit;font-size:16px;padding:8px 10px;b
 .top .dh{font-size:22px}
 @media(prefers-reduced-motion:no-preference){.seat.on{transition:box-shadow .3s}}
 @media(max-height:760px){.seat{font-size:11px;padding:3px 5px}.seat b{font-size:12px}.seat .av,.seat .hu{width:24px;height:24px}.seat .hc .cd{--w:22px}.seat.mine .hc .cd{--w:34px}.seat .say{-webkit-line-clamp:1;font-size:10px;margin-top:2px}.seat .hc{margin-top:2px}}
+.cline{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;margin:0 0 8px;padding:6px 12px;border-radius:12px;border:1px solid #e3c36a;background:#fff8e1;color:#4a3500;font-size:14px;text-align:left;cursor:pointer;font-weight:600}.cline b{color:#0b5cd5}.cline span:last-child{margin-left:auto;font-size:12px;color:#8a6a00;white-space:nowrap}
+.cline.rv{background:#eef4ff;border-color:#b9cdf5;color:var(--ink)}.cline.rv .g,.rvl .good em,.cgr .g{color:#0e7a36}.cline.rv .w,.rvl .warn em,.cgr .w{color:#a06000}.cline.rv .b,.rvl .bad em,.cgr .b{color:#c0001a}
+@media(prefers-color-scheme:dark){.cline{background:#3a2f10;color:#ffe9a8;border-color:#7a6220}.cline b{color:#8fb8ff}.cline span:last-child{color:#e8c76a}.cline.rv{background:#1c2638;border-color:#3a5480;color:var(--ink)}}
+.crec{display:flex;align-items:baseline;gap:10px;margin:2px 0 6px}.crec small{color:var(--mut)}.crec b{font-size:26px;color:#0b5cd5}
+.cfacts{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}.cfacts li{padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid #0001;line-height:1.5}.cfacts .c2{display:inline-flex;gap:3px;vertical-align:middle;margin:0 4px}.cfacts .cd{--w:26px}.cfacts small{color:var(--mut)}
+.rvl{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:4px}.rvl li{font-size:13px;line-height:1.45;border-left:3px solid #0e7a36;padding-left:8px}.rvl li.warn{border-color:#e0a000}.rvl li.bad{border-color:#d0021b}.rvl em{font-style:normal;font-weight:800}.rvl.big li{font-size:15px;padding:6px 10px;background:var(--card);border-radius:8px}.rvl small{color:var(--mut)}
+.chart{margin-top:12px}.chart summary{cursor:pointer;font-weight:700;padding:8px 0}.grid13{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;font-size:9px;font-weight:700;text-align:center}.grid13 span{padding:5px 0;border-radius:2px;color:#fff;letter-spacing:-.04em}
+.grid13 .me{outline:3px solid #000;outline-offset:-1px;position:relative;z-index:1}.tS{background:#0b6b35}.tA{background:#2f9a50}.tB{background:#7ab648;color:#102}.grid13 .tB,.grid13 .tC{color:#1a1a1a}.tC{background:#e7c94b}.tD{background:#9aa3ad}
+.leg{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px;font-size:13px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cst td small{color:var(--mut);font-size:11px}.cst td.low,.cst td.high{color:#c0001a;font-weight:800}.cst td.ok{color:#0e7a36;font-weight:800}.cgr{margin:10px 0 0;font-weight:700}.adv{margin:8px 0 0;padding-left:20px;line-height:1.55}
+#game.coach .tbl{height:clamp(300px,calc(100vh - 326px),760px);height:clamp(300px,calc(100dvh - 326px),760px)}#game.coach.tour .tbl{height:clamp(300px,calc(100vh - 356px),760px);height:clamp(300px,calc(100dvh - 356px),760px)}
 </style>
 </head>
 <body>
@@ -224,6 +235,9 @@ select{width:100%;min-height:44px;font:inherit;font-size:16px;padding:8px 10px;b
 <div class="ov" id="histOv" hidden role="dialog" aria-modal="true" aria-labelledby="histH">
   <div class="sheet"><div class="top"><span class="dh" id="histH">기록</span><button class="alt" id="histX">닫기</button></div><div id="histBody"></div></div>
 </div>
+<div class="ov" id="coachOv" hidden role="dialog" aria-modal="true" aria-labelledby="coachH">
+  <div class="sheet"><div class="top"><span class="dh" id="coachH">코치</span><button class="alt" id="coachX">닫기</button></div><div id="coachBody"></div></div>
+</div>
 <div class="ov" id="cfm" hidden role="dialog" aria-modal="true" aria-labelledby="cfmH">
   <div class="sheet"><div class="top"><span class="dh" id="cfmH">게임에서 나갈까요?</span></div><p id="cfmMsg"></p><div class="row"><button class="alt" id="cfmNo">계속하기</button><button class="gold" id="cfmYes">나가기</button></div></div>
 </div>
@@ -281,7 +295,7 @@ function newGame(pl,chips,bb){
   return{p:pl.map(x=>({id:x.id,n:x.name,k:x.k||'',bot:x.bot?1:0,st:x.st||'',tg:x.tg||0,ag:x.ag,bl:x.bl,c:chips,c0:chips,h:[],b:0,t:0,f:0,a:0,ac:0,o:0})),d:-1,bd:[],dk:[],ph:'wait',cur:-1,cb:0,mr:bb,sb:Math.max(1,Math.floor(bb/2)),bb,hn:0,msg:'',res:null,q:0,gid:Math.random().toString(36).slice(2,8)};
 }
 function newHand(s){
-  s.p.forEach(p=>{if(p.c<=0)p.o=1;Object.assign(p,{h:[],b:0,t:0,f:0,a:0,ac:0,y:''})});
+  s.p.forEach(p=>{if(p.c<=0)p.o=1;Object.assign(p,{h:[],b:0,t:0,f:0,a:0,ac:0,y:'',vp:0,pr:0})});
   const act=s.p.filter(seated);
   s.q++;
   if(act.length<2){s.ph='over';s.cur=-1;s.res={l:[`${act[0]?act[0].n:'—'} 최종 우승!`],w:[],show:[]};return}
@@ -300,11 +314,12 @@ function act(s,i,type,to){
   const p=s.p[i],need=s.cb-p.b;
   if(type==='fold'){p.f=1;s.msg=`${p.n} 폴드`}
   else if(type==='check'){if(need>0)return false;s.msg=`${p.n} 체크`}
-  else if(type==='call'){if(need<=0)return false;const x=put(s,i,need);s.msg=`${p.n} 콜 ${x}${p.a?' (올인)':''}`}
+  else if(type==='call'){if(need<=0)return false;if(s.ph==='pre')p.vp=1;const x=put(s,i,need);s.msg=`${p.n} 콜 ${x}${p.a?' (올인)':''}`}
   else if(type==='raise'){
     const max=p.b+p.c;to=Math.min(Math.floor(+to||0),max);
     if(to<=s.cb)return false;if(to<s.cb+s.mr&&to<max)return false;
     const inc=to-s.cb;if(inc>=s.mr)s.mr=inc;
+    if(s.ph==='pre'){p.vp=1;p.pr=(p.pr||0)+1}
     put(s,i,to-p.b);s.cb=p.b;s.nr=(s.nr||0)+1;s.p.forEach(q=>q.ac=0);
     s.msg=`${p.n} ${p.a?'올인':'레이즈'} ${to}`;
   }else return false;
@@ -671,6 +686,7 @@ function draw(s,v,o){
   view={s,v,mine:o.mine};hud();if(o.mine&&me)recHist(s,v);
   if(s.ann)dk+=`<div class="res ann"><p>${esc(s.ann)}</p></div>`;
   if(s.res){const nw=s.res.w.length;dk+=`<div class="res">${s.res.l.slice(0,Math.max(1,nw)).map((t,i)=>`<p class="${i<nw?'w':''}">${esc(t)}</p>`).join('')}</div>`}
+  if(o.coach&&s.res&&s.rv&&s.rv.hn===s.hn&&s.rv.l.length)dk+=reviewLine(s.rv.l);
   else if(me&&!me.o&&me.h.length&&o.mine&&!me.f){
     const lb=G7(s)?label7(kbest(me.h)):label(best(me.h.concat(s.bd)).s);
     dk+=`<div class="meinfo"><span>${coin}${me.c}</span><span>현재 족보 · <b>${lb}</b></span></div>`;
@@ -696,6 +712,7 @@ function draw(s,v,o){
   }
   else if(o.canAct&&s.cur===v){
     const need=s.cb-me.b,max=me.b+me.c,minTo=Math.min(s.cb+s.mr,max);
+    if(o.coach)dk+=coachLine(s,v);
     dk+=`<div class="acts"><button class="alt" data-a="fold">폴드</button>
       ${need>0?`<button data-a="call">콜 ${Math.min(need,me.c)}</button>`:`<button data-a="check">체크</button>`}
       <button class="gold" data-a="raise" ${max<=s.cb?'disabled':''}>${s.cb?'레이즈':'벳'} <span id="amtB">${minTo}</span></button></div>`;
@@ -709,6 +726,9 @@ function draw(s,v,o){
   dk+=standings(s);
   if(s.ph==='over'&&o.canNext)dk+=`<div class="row"><button class="gold" id="again">같은 멤버로 다시</button></div>`;
   $('panel').innerHTML=ph;$('dock').innerHTML=dk;
+  $('game').classList.toggle('coach',!!o.coach&&!G7(s));
+  if($('coachT'))$('coachT').onclick=()=>openCoach(()=>coachDetail(s,v));
+  if($('coachR'))$('coachR').onclick=()=>openCoach(()=>reviewHTML(s.rv.l,true));
   const rz=$('dock').querySelector('.raise');let amt=rz?+rz.dataset.min:0;
   const setAmt=x=>{if(!rz)return;amt=Math.max(+rz.dataset.min,Math.min(+rz.dataset.max,Math.round(x)));$('amt').textContent=amt;if($('amtB'))$('amtB').textContent=amt;
     rz.querySelector('[data-st="-1"]').disabled=amt<=+rz.dataset.min;rz.querySelector('[data-st="1"]').disabled=amt>=+rz.dataset.max};
@@ -765,7 +785,7 @@ function drawCast(){
   $('cast').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;chosen=chosen.includes(k)?chosen.filter(x=>x!==k):chosen.concat(k);drawCast()});
 }
 $('crew').innerHTML=PK.map(k=>`<svg viewBox="0 0 64 64" role="img" aria-label="${PERS[k].sp}">${PERS[k].art}</svg>`).join('');
-$('goSolo').onclick=()=>{$('sSlow').innerHTML=slowBox('sslow');bindSlow('sslow');$('sMode').innerHTML=gameSel('sgame')+modeSel('smode');$('sgame').onchange=()=>saveGame($('sgame').value);chosen=PK.slice().sort(()=>Math.random()-.5).slice(0,3);drawCast();try{const v=localStorage.getItem('hd-nick');if(v&&!$('sname').value)$('sname').value=v}catch(e){}show('solo')};
+$('goSolo').onclick=()=>{$('sSlow').innerHTML=slowBox('sslow');bindSlow('sslow');$('sMode').innerHTML=gameSel('sgame')+modeSel('smode')+coachSel();$('sgame').onchange=()=>saveGame($('sgame').value);$('scoach').onchange=()=>{try{localStorage.setItem('hd-coach',$('scoach').value)}catch(e){}};chosen=PK.slice().sort(()=>Math.random()-.5).slice(0,3);drawCast();try{const v=localStorage.getItem('hd-nick');if(v&&!$('sname').value)$('sname').value=v}catch(e){}show('solo')};
 function soloNew(){solo=newGame([{id:'me',name:soloCfg.name}].concat(botList(soloCfg.cast.slice(0,soloCfg.g==='7'?4:7))),soloCfg.chips,soloCfg.bb);solo.g=soloCfg.g;solo.slow=slowOn();makeTour(solo,soloCfg.tour);startHand(solo);drawSolo()}
 const gameNow=()=>{try{return localStorage.getItem('hd-game')==='7'?'7':'h'}catch(e){return'h'}};
 const gameSel=id=>`<label for="${id}">게임 종류</label><select id="${id}"><option value="h" ${gameNow()==='h'?'selected':''}>텍사스 홀덤</option><option value="7" ${gameNow()==='7'?'selected':''}>세븐 포커 (한국식) · 최대 5명</option></select><p class="note" style="margin-top:6px">세븐 포커에서는 '빅 블라인드' 값이 기본금(앤티)이자 삥 금액이 됩니다.</p>`;
@@ -783,14 +803,144 @@ $('startSolo').onclick=()=>{
   mode='solo';show('game');soloNew();
 };
 function drawSolo(){
-  if(mode!=='solo')return;const s=solo;
+  if(mode!=='solo')return;const s=solo;const co=coachMode()!=='off'&&!G7(s);
   cheer(s);  tally('solo',s,0);statMode='solo';renderStats();
-  draw(s,0,{mine:true,canAct:true,canNext:true,
-    onAct:(a,to)=>{if(doAct(s,0,a,to))drawSolo()},
+  draw(s,0,{mine:true,canAct:true,canNext:true,coach:co,
+    onAct:(a,to)=>{const e=co&&s.cur===0&&['pre','flop','turn','river'].includes(s.ph)?gradeAct(s,0,a,to):null;if(doAct(s,0,a,to)){if(e){if(!s.rv||s.rv.hn!==s.hn)s.rv={hn:s.hn,l:[]};s.rv.l.push(e)}drawSolo()}},
     onNext:()=>{startHand(s);drawSolo()},
     onAgain:soloNew});
   botStep(s,drawSolo);runDrive(s,drawSolo);chDrive(s,drawSolo);
 }
+
+/* ---------- practice coach (solo hold'em only) ---------- */
+const coachMode=()=>{try{const v=localStorage.getItem('hd-coach');return v==='on'||v==='off'?v:'tap'}catch(e){return'tap'}};
+const coachSel=()=>{const v=coachMode();return`<label for="scoach">연습 코치 (홀덤 솔로 전용)</label><select id="scoach"><option value="tap" ${v==='tap'?'selected':''}>힌트는 버튼을 눌러야 보임</option><option value="on" ${v==='on'?'selected':''}>추천을 항상 보여 줌</option><option value="off" ${v==='off'?'selected':''}>끄기</option></select><p class="note" style="margin-top:6px">코치를 켜면 내 선택을 판마다 복기하고, '기록'에 습관 리포트가 쌓입니다. 세븐 포커와 온라인에서는 작동하지 않습니다.</p>`};
+const RI=c=>R.indexOf(c[0]);
+function chen(a,b,su){const V=[1,1.5,2,2.5,3,3.5,4,4.5,5,6,7,8,10];const hi=Math.max(a,b),lo=Math.min(a,b);
+  if(hi===lo)return Math.max(5,V[hi]*2);let x=V[hi];if(su)x+=2;const g=hi-lo-1;x-=[0,1,2,4][g]??5;if(g<=1&&hi<10)x+=1;return Math.ceil(x)}
+const chenOf=(c1,c2)=>chen(RI(c1),RI(c2),c1[1]===c2[1]);
+const HKEY=(c1,c2)=>{let a=RI(c1),b=RI(c2);if(a<b)[a,b]=[b,a];const n=x=>R[x]==='T'?'T':R[x];return a===b?n(a)+n(b):n(a)+n(b)+(c1[1]===c2[1]?'s':'o')};
+const PCT=(()=>{const D=[];for(const r of R)for(const u of SU)D.push(r+u);const sc=[];for(let i=0;i<52;i++)for(let j=i+1;j<52;j++)sc.push(chenOf(D[i],D[j]));
+  sc.sort((a,b)=>b-a);const m={};const N=sc.length;for(let x=-2;x<=20;x++){const gt=sc.filter(v=>v>x).length,eq=sc.filter(v=>v===x).length;m[x]=(gt+eq/2)/N}return m})();
+const pctOf=(a,b)=>PCT[chenOf(a,b)]??1;
+const TIER=c=>c>=12?['S','프리미엄']:c>=10?['A','강함']:c>=8?['B','좋음']:c>=6?['C','상황따라']:['D','약함'];
+const cat=sc=>Math.floor(sc/15**5);
+const rangeW=p=>p.pr>=2?.08:p.pr===1?.2:p.vp?.45:1;
+function posOf(s,v){const o=[s.d];for(let k=0;k<s.p.length;k++){const j=nxt(s,o[o.length-1],seated);if(j<0||j===s.d)break;o.push(j)}
+  const n=o.length,i=o.indexOf(v);
+  if(n===2)return i===0?{k:'sb',t:'스몰 블라인드(버튼)',n}:{k:'bb',t:'빅 블라인드',n};
+  if(i===0)return{k:'late',t:'버튼(레이트)',n};if(i===1)return{k:'sb',t:'스몰 블라인드',n};if(i===2)return{k:'bb',t:'빅 블라인드',n};
+  const rem=n-3,j=i-3;if(rem>=2&&j===rem-1)return{k:'late',t:'컷오프(레이트)',n};
+  if(rem<=1)return{k:'mid',t:'미들',n};return j<Math.ceil((rem-1)/2)?{k:'early',t:'얼리(UTG)',n}:{k:'mid',t:'미들',n}}
+function coachEq(s,v,it=400){
+  const me=s.p[v],opp=s.p.filter((p,j)=>j!==v&&!p.o&&!p.f&&p.h.length),known=new Set(me.h.concat(s.bd)),rest=[];
+  for(const r of R)for(const u of SU){const c=r+u;if(!known.has(c))rest.push(c)}
+  if(!opp.length)return 1;let w=0;
+  for(let k=0;k<it;k++){const used=new Set();const pick=()=>{let c;do{c=rest[Math.random()*rest.length|0]}while(used.has(c));used.add(c);return c};
+    const H=opp.map(p=>{const wd=rangeW(p);let a,b;for(let t=0;t<30;t++){a=pick();b=pick();if(wd>=1||pctOf(a,b)<=wd)break;used.delete(a);used.delete(b)}return[a,b]});
+    const bd=s.bd.slice();while(bd.length<5)bd.push(pick());
+    const m=best(me.h.concat(bd)).s;let lose=0,tie=1;for(const h of H){const x=best(h.concat(bd)).s;if(x>m){lose=1;break}if(x===m)tie++}
+    if(!lose)w+=1/tie}
+  return w/it}
+function outsOf(s,v){const me=s.p[v];if(s.bd.length<3||s.bd.length>4)return null;const cur=cat(best(me.h.concat(s.bd)).s);if(cur>=4)return null;
+  const known=new Set(me.h.concat(s.bd));let n=0,fl=0,st=0,left=0;
+  for(const r of R)for(const u of SU){const c=r+u;if(known.has(c))continue;left++;const k=cat(best(me.h.concat(s.bd,[c])).s);if(k>=4){n++;if(k===5||k===8)fl=1;if(k===4||k===8)st=1}}
+  if(!n)return null;const p1=n/left,p2=s.bd.length===3?1-(1-n/left)*(1-n/(left-1)):p1;
+  return{n,p1:Math.round(p1*100),p2:Math.round(p2*100),t:fl&&st?'플러시·스트레이트 드로우':fl?'플러시 드로우':'스트레이트 드로우',fl:s.bd.length===3}}
+const ANAME={fold:'폴드',check:'체크',call:'콜',raise:'레이즈'};
+const SNAME={pre:'프리플랍',flop:'플랍',turn:'턴',river:'리버'};
+let cCache={k:null,e:null};
+function coachEval(s,v){const key=s.gid+':'+s.hn+':'+s.q+':'+v;if(cCache.k===key)return cCache.e;
+  const me=s.p[v],need=Math.max(0,Math.min(s.cb-me.b,me.c)),pot=potOf(s),req=need>0?need/(pot+need):0;
+  const nOpp=s.p.filter((p,j)=>j!==v&&!p.o&&!p.f).length,eq=coachEq(s,v);const e={need,pot,req,eq,nOpp,st:s.ph};
+  if(s.ph==='pre'){const c=chenOf(me.h[0],me.h[1]),ps=posOf(s,v),adj=ps.n<=3?2:ps.n===4?1:0,tr=TIER(c);
+    Object.assign(e,{pf:1,chen:c,key:HKEY(me.h[0],me.h[1]),tier:tr,pos:ps});
+    const raises=(s.nr||1)-1;let rec,why;
+    if(raises===0){const th=({early:10,mid:8,late:6,sb:8,bb:8})[ps.k]-adj;
+      if(c>=th){rec='raise';why=`${ps.t}에서 ${tr[0]}등급(${tr[1]})은 먼저 레이즈로 들어가기 좋은 패입니다. 레이즈하면 상대를 줄이고 주도권을 잡습니다.`}
+      else if(need===0){rec='check';why='추가 비용 없이 플랍을 볼 수 있으니 체크하세요.'}
+      else if(c>=th-2&&(ps.k==='late'||ps.k==='sb')&&need<=s.bb){rec='call';why=`레이즈할 정도는 아니지만, ${ps.t}에서 싸게 플랍을 볼 만한 패입니다.`}
+      else{rec='fold';why=`${ps.t}에서 ${tr[0]}등급(${tr[1]})은 참여하기에 약합니다. 뒤에 남은 사람이 많을수록 더 좋은 패가 필요합니다.`}}
+    else{const t3=(raises>=2?14:12)-adj,tc=(raises>=2?12:(ps.k==='late'||ps.k==='bb'?9:10))-adj;
+      if(c>=t3){rec='raise';why=`상대가 레이즈했지만 ${e.key}는 리레이즈할 만큼 강합니다.`}
+      else if(c>=tc){rec='call';why='레이즈를 받았지만 콜하고 플랍을 볼 만한 패입니다.'}
+      else if(need===0){rec='check';why='추가 비용이 없으니 체크하세요.'}
+      else{rec='fold';why=`앞에서 ${raises>=2?'리레이즈까지':'레이즈가'} 나왔습니다. 레이즈한 사람의 패는 평균보다 강하므로 ${tr[0]}등급으로는 접는 것이 기본입니다.`}}
+    if(rec==='raise'&&me.b+me.c<=s.cb)rec=need>0?'call':'check';
+    e.rec=rec;e.why=why}
+  else{e.outs=outsOf(s,v);const fair=1/(nOpp+1);
+    if(need>0){if(eq<req-.03){e.rec='fold';e.why=`이길 확률(${Math.round(eq*100)}%)이 콜에 필요한 승률(${Math.round(req*100)}%)보다 낮습니다. 길게 보면 콜할수록 손해입니다.`}
+      else if(eq>=Math.max(req+.25,.6)&&me.c>need){e.rec='raise';e.why=`승률이 필요한 수준보다 훨씬 높습니다. 레이즈해서 팟을 키우세요(가치 레이즈).`}
+      else{e.rec='call';e.why=`승률(${Math.round(eq*100)}%)이 필요한 승률(${Math.round(req*100)}%) 이상이므로 콜이 이득입니다.`}}
+    else{if(eq>=Math.max(.55,fair+.2)&&me.c>0){e.rec='raise';e.why=`지금은 내가 앞서 있을 가능성이 큽니다. 팟의 ½~⅔ 정도 베팅해서 약한 패에게 돈을 받아 내세요(가치 베팅).`}
+      else{e.rec='check';e.why='확실히 앞서 있지 않으니 체크로 싸게 다음 카드를 보세요.'}}}
+  cCache={k:key,e};return e}
+function gradeAct(s,v,a,to){const e=coachEval(s,v);if(a==='bbing'||a==='ddadang'||a==='half')return null;
+  const rk={fold:0,check:1,call:1,raise:2},A=rk[a],B=rk[e.rec];let g='good',why='추천과 같은 선택입니다.';
+  if(a==='fold'&&e.need===0){g='bad';why='추가 비용 없이 볼 수 있는데 폴드했습니다. 이럴 땐 체크가 항상 낫습니다.'}
+  else if(e.pf){if(A===B){}
+    else if(a==='fold'){g=e.rec==='raise'?'bad':'warn';why=e.rec==='raise'?`${e.key}(${e.tier[0]}등급)는 레이즈할 만한 좋은 패였습니다.`:'콜하고 플랍을 볼 만한 패였습니다.'}
+    else if(A===1&&e.rec==='fold'){g=e.need<=s.bb/2?'warn':'bad';why=`${e.pos.t}에서 ${e.key}(${e.tier[0]}등급)로 참여하기엔 약합니다.`}
+    else if(A===1&&e.rec==='raise'){g='warn';why='콜보다 레이즈가 좋았습니다. 레이즈로 들어가야 주도권을 잡고 상대를 줄일 수 있습니다.'}
+    else if(a==='raise'){g='warn';why=e.rec==='fold'?'기본 범위 밖의 패로 레이즈했습니다(블러프성). 가끔은 괜찮지만 자주 하면 손해입니다.':'콜이 기본이지만 레이즈도 가능한 상황입니다. 다소 공격적입니다.'}}
+  else{const q=Math.round(e.req*100),p=Math.round(e.eq*100);
+    if(a==='fold'){if(e.eq>=e.req+.10){g='bad';why=`승률 ${p}%로 필요 승률 ${q}%보다 높았습니다. 아까운 폴드입니다.`}else if(e.eq>=e.req){g='warn';why=`승률 ${p}%가 필요 승률 ${q}%와 비슷했습니다. 콜이 약간 이득이었습니다.`}else why=`승률 ${p}% < 필요 ${q}%. 올바른 폴드입니다.`}
+    else if(a==='call'){if(e.eq<e.req-.05){g='bad';why=`승률 ${p}%인데 필요 승률은 ${q}%였습니다. 손해 보는 콜입니다.`}else if(e.eq<e.req){g='warn';why=`승률 ${p}%로 필요 승률 ${q}%에 조금 못 미치는 아슬아슬한 콜입니다.`}else if(e.rec==='raise'){g='warn';why=`승률 ${p}%로 강했습니다. 레이즈로 더 많이 받아 낼 기회였습니다.`}else why=`승률 ${p}% ≥ 필요 ${q}%. 올바른 콜입니다.`}
+    else if(a==='check'){if(e.rec==='raise'){g='warn';why=`승률 ${p}%로 앞서 있었습니다. 베팅해서 가치를 받아 낼 기회였습니다(가치 베팅).`}}
+    else if(a==='raise'){if(e.eq<.3){g='warn';why=`승률 ${p}%로 약한 패의 블러프입니다. 상대가 접어 주면 성공이지만 자주 하면 손해입니다.`}else if(e.need>0&&e.eq<e.req){g='warn';why=`승률 ${p}%가 필요 승률 ${q}%보다 낮은 상태의 레이즈입니다.`}else why=`승률 ${p}%로 앞선 상태의 레이즈입니다.`}}
+  return{st:s.ph,a,amt:a==='call'?Math.min(e.need,s.p[v].c):a==='raise'?Math.floor(+to||0):0,eq:Math.round(e.eq*100),req:Math.round(e.req*100),rec:e.rec,g,why,pf:e.pf?e.key+' '+e.tier[0]:''}}
+const GN={good:'좋음',warn:'주의',bad:'실수'};
+function coachLine(s,v){if(G7(s))return'';const m=coachMode();if(m==='tap')return`<button class="cline" id="coachT">💡 코치 힌트 보기</button>`;
+  const e=coachEval(s,v);return`<button class="cline" id="coachT">💡 ${e.pf?`${esc(e.key)} ${e.tier[0]}등급 · ${esc(e.pos.t)}`:`승률 ${Math.round(e.eq*100)}%${e.need?` · 필요 ${Math.round(e.req*100)}%`:''}`} → <b>${e.rec==='raise'?(s.cb>(s.p[v].b)||s.ph==='pre'?'레이즈':'베팅'):ANAME[e.rec]}</b> <span>자세히</span></button>`}
+function coachDetail(s,v){if(s.cur!==v||!['pre','flop','turn','river'].includes(s.ph))return'<p class="note">지금은 내 차례가 아닙니다.</p>';
+  const e=coachEval(s,v),me=s.p[v],recT=e.rec==='raise'?(e.need>0?'레이즈':'베팅'):ANAME[e.rec];let h=`<div class="crec"><small>추천</small><b>${recT}</b></div><p>${esc(e.why)}</p><ul class="cfacts">`;
+  if(e.pf)h+=`<li><b>내 패</b> <span class="c2">${me.h.map(c=>cardH(c)).join('')}</span> ${esc(e.key)} · <b>${e.tier[0]}등급</b>(${e.tier[1]}) · 상위 ${Math.round(PCT[e.chen]*100)}%</li><li><b>내 자리</b> ${esc(e.pos.t)} · ${e.pos.n}명 테이블${e.pos.n<=4?' (인원이 적어 기준을 낮췄습니다)':''}</li>`;
+  h+=`<li><b>예상 승률</b> ${Math.round(e.eq*100)}% · 남은 상대 ${e.nOpp}명</li>`;
+  if(e.need>0)h+=`<li><b>팟 오즈</b> 콜 ${e.need} / 팟 ${e.pot} → 콜에 필요한 승률 ${Math.round(e.req*100)}%<br><small>계산: 콜 금액 ÷ (팟 + 콜 금액)</small></li>`;
+  else h+=`<li><b>팟 오즈</b> 지금은 추가로 낼 돈이 없습니다.</li>`;
+  if(e.outs)h+=`<li><b>${e.outs.t}</b> 아웃츠 ${e.outs.n}장 · 다음 카드에 완성 ${e.outs.p1}%${e.outs.fl?` · 리버까지 ${e.outs.p2}%`:''}<br><small>어림 계산: 아웃츠 × ${e.outs.fl?'4 (플랍, 리버까지)':'2 (턴, 한 장)'} ≈ ${e.outs.n*(e.outs.fl?4:2)}%</small></li>`;
+  h+=`</ul><p class="note">예상 승률은 상대의 프리플랍 행동(레이즈·콜)으로 상대 패의 범위를 좁혀서 수백 번 가상으로 돌린 값입니다. 플랍 이후 베팅이나 성격은 반영하지 않는 기본 원칙 수준의 조언입니다.</p>`;
+  if(e.pf)h+=chartHTML(e.key);return h}
+function reviewLine(l){const c={good:0,warn:0,bad:0};l.forEach(x=>c[x.g]++);return`<button class="cline rv" id="coachR">📝 복기 · <span class="g">좋음 ${c.good}</span> · <span class="w">주의 ${c.warn}</span> · <span class="b">실수 ${c.bad}</span> <span>자세히</span></button>`}
+function reviewHTML(l,big){return`<ul class="rvl ${big?'big':''}">${l.map(x=>`<li class="${x.g}"><b>${SNAME[x.st]} · ${ANAME[x.a]}${x.amt?' '+x.amt:''}</b> <em>${GN[x.g]}</em>${big?`<br>${x.pf?`<small>${esc(x.pf)}등급 · </small>`:''}<small>${x.st!=='pre'||x.req?`승률 ${x.eq}%${x.req?` · 필요 ${x.req}%`:''} · `:''}추천 ${x.rec==='raise'?'레이즈/베팅':ANAME[x.rec]}</small><br>`:' '}<span>${esc(x.why)}</span></li>`).join('')}</ul>`}
+let coachFn=null,coachFrom=null;
+function openCoach(fn){coachFn=fn;coachFrom=document.activeElement;$('coachBody').innerHTML=fn();$('coachOv').hidden=false;$('coachX').focus()}
+const closeCoach=()=>{$('coachOv').hidden=true;if(coachFrom&&coachFrom.focus)coachFrom.focus()};
+$('coachX').onclick=closeCoach;$('coachOv').onclick=e=>{if(e.target.id==='coachOv')closeCoach()};
+function chartHTML(mark){const O='AKQJT98765432';let g='';
+  for(let i=0;i<13;i++)for(let j=0;j<13;j++){const a=O[i],b=O[j],k=i===j?a+b:i<j?a+b+'s':b+a+'o';const ri=R.indexOf(a),rj=R.indexOf(b);
+    const c=i===j?chen(ri,ri,0):i<j?chen(ri,rj,1):chen(ri,rj,0);g+=`<span class="t${TIER(c)[0]} ${k===mark?'me':''}">${k}</span>`}
+  return`<details class="chart" ${mark?'':'open'}><summary>스타팅 핸드 표 (13×13)</summary><div class="grid13">${g}</div>
+  <p class="note">오른쪽 위는 같은 무늬(s), 왼쪽 아래는 다른 무늬(o), 대각선은 페어입니다. T는 10입니다.</p>
+  <ul class="leg"><li><i class="tS"></i>S 프리미엄 · 언제나 레이즈, 리레이즈도 가능</li><li><i class="tA"></i>A 강함 · 모든 자리에서 레이즈</li><li><i class="tB"></i>B 좋음 · 미들·레이트·블라인드에서 레이즈</li><li><i class="tC"></i>C 상황따라 · 레이트(버튼·컷오프)에서만</li><li><i class="tD"></i>D 약함 · 기본적으로 폴드</li></ul>
+  <p class="note">테이블 인원이 4명 이하면 한두 단계 넓게 참여해도 됩니다. 앞에서 레이즈가 나오면 A등급 이상으로 좁히세요.</p></details>`}
+let cstats=[];try{cstats=JSON.parse(localStorage.getItem('hd-cstat')||'[]')}catch(e){cstats=[]}
+function coachStat(s,v,rv){const me=s.p[v],sd=(s.res.show||[]).includes(v)&&s.res.show.length>1,fp=rv.some(x=>x.st==='pre'&&x.a==='fold');
+  const c={good:0,warn:0,bad:0};rv.forEach(x=>c[x.g]++);
+  cstats.push({n:s.p.filter(seated).length,vp:me.vp?1:0,pr:me.pr?1:0,sf:s.bd.length>=3&&!fp?1:0,sd:sd?1:0,ws:sd&&s.res.w.includes(v)?1:0,g:[c.good,c.warn,c.bad],
+    m:rv.filter(x=>x.g!=='good').map(x=>x.st==='pre'?(x.a==='fold'?'pf':x.a==='raise'?'pr':'pc'):(x.a==='call'?'lc':x.a==='fold'?'lf':x.a==='check'?'lv':'lb'))});
+  cstats=cstats.slice(-500);try{localStorage.setItem('hd-cstat',JSON.stringify(cstats))}catch(e){}}
+const MK={pf:'프리플랍에서 좋은 패를 접음',pc:'프리플랍에서 약한 패로 콜',pr:'프리플랍에서 범위 밖 레이즈',lc:'필요 승률보다 낮은데 콜',lf:'이길 확률이 충분한데 폴드',lv:'앞서 있는데 베팅하지 않음',lb:'약한 패로 블러프'};
+function coachReport(){const L=cstats.slice(-200);if(!L.length)return coachMode()==='off'?'':`<h2>코치 리포트 (솔로 홀덤)</h2><p class="note">솔로 홀덤을 코치를 켜고 몇 판 하면 내 플레이 습관이 여기에 정리됩니다.</p>${chartHTML('')}`;
+  const N=L.length,sum=f=>L.reduce((a,x)=>a+f(x),0),pc=(a,b)=>b?Math.round(a/b*100):0;
+  const vp=pc(sum(x=>x.vp),N),pr=pc(sum(x=>x.pr),N),sf=sum(x=>x.sf),wtsd=pc(sum(x=>x.sd),sf),wsd=pc(sum(x=>x.ws),sum(x=>x.sd));
+  const g=[0,1,2].map(i=>sum(x=>x.g[i])),dec=g[0]+g[1]+g[2],avgN=sum(x=>x.n)/N;
+  const [v1,v2,p1,p2]=avgN>=6?[18,28,12,22]:avgN>=4?[22,35,15,28]:[35,60,25,45];
+  const st=(x,a,b)=>x<a?'low':x>b?'high':'ok',sv={low:'낮음',high:'높음',ok:'적정'};
+  const rows=[['참여율 (VPIP)','프리플랍에 스스로 칩을 넣은 판의 비율',vp,v1,v2],['레이즈 비율 (PFR)','프리플랍에 레이즈한 판의 비율',pr,p1,p2],['쇼다운 비율','플랍을 본 판 중 끝까지 간 비율',wtsd,22,35],['쇼다운 승률','쇼다운에서 이긴 비율',wsd,45,65]];
+  const adv=[];const s0=st(vp,v1,v2),s1=st(pr,p1,p2);
+  if(s0==='high')adv.push('참여하는 판이 너무 많습니다. 스타팅 핸드 표에서 D등급은 접고, 얼리 자리에서는 A등급 이상만 들어가 보세요.');
+  if(s0==='low')adv.push('너무 적게 참여합니다. 버튼·컷오프 같은 레이트 자리에서는 C등급까지 넓혀도 좋습니다.');
+  if(vp>0&&pr/vp<.5)adv.push('들어갈 때 콜이 레이즈보다 많습니다. 참여할 패라면 레이즈로 들어가는 습관을 들이세요.');
+  if(sum(x=>x.sd)>=5&&wtsd>35&&wsd<45)adv.push('쇼다운까지 너무 자주 가고 지는 경우가 많습니다. 필요 승률보다 낮으면 접는 연습을 하세요.');
+  if(sum(x=>x.sd)>=5&&wtsd<22&&wsd>=60)adv.push('쇼다운에서는 자주 이기지만 잘 가지 않습니다. 너무 쉽게 접고 있을 수 있습니다.');
+  const mc={};L.forEach(x=>x.m.forEach(k=>mc[k]=(mc[k]||0)+1));const top=Object.entries(mc).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  if(!adv.length)adv.push('지표가 대체로 권장 범위 안에 있습니다. 복기에서 \'주의\'가 나온 상황을 줄여 보세요.');
+  return`<h2>코치 리포트 (솔로 홀덤)</h2><p class="note" style="margin-top:4px">최근 ${N}판 기준 · 평균 ${avgN.toFixed(1)}명 테이블${N<20?' · 20판 이상 쌓이면 더 정확해집니다':''}</p>
+  <table class="ctab cst"><thead><tr><th>지표</th><th>나</th><th>참고 범위</th></tr></thead><tbody>${rows.map(([t,d,x,a,b])=>`<tr><td>${t}<br><small>${d}</small></td><td class="${st(x,a,b)}">${x}%<br><small>${sv[st(x,a,b)]}</small></td><td>${a}~${b}%</td></tr>`).join('')}</tbody></table>
+  <p class="cgr">내 선택 ${dec}번 · <span class="g">좋음 ${pc(g[0],dec)}%</span> · <span class="w">주의 ${pc(g[1],dec)}%</span> · <span class="b">실수 ${pc(g[2],dec)}%</span></p>
+  ${top.length?`<p class="note" style="margin:4px 0 0">자주 나온 실수: ${top.map(([k,n])=>`${MK[k]} ${n}번`).join(' · ')}</p>`:''}
+  <ul class="adv">${adv.map(t=>`<li>${t}</li>`).join('')}</ul>${chartHTML('')}<div class="row" style="margin-top:8px"><button class="alt" id="cstClr">코치 리포트 초기화</button></div>`}
 
 /* ---------- online (P2P, PeerJS) ---------- */
 let room=null,myPeer=null,hostGame=null,hostCfg=null,hostBots=[],seen={},joinedHost=null,actN=0,lastSt=null;
@@ -1108,7 +1258,9 @@ function recHist(s,v){
   let eq=null;
   if(!G7(s)&&(s.res.show||[]).includes(v)&&s.res.show.length>1){const J=[v].concat(s.res.show.filter(j=>j!==v&&s.p[j].h[0]));
     if(J.length>1)eq={ai:s.rb>=0?s.rb:-1,l:[0,3,4].filter(n=>n<=s.bd.length).map(n=>({n,e:eqVs(J.map(j=>s.p[j].h),s.bd.slice(0,n),3000)[0]}))}}
-  hist.unshift({k:key,hn:s.hn,eq,g:G7(s)?1:0,t:Date.now(),h:me.h.slice(),bd:s.bd.slice(),net:me.c-st,f:me.f?1:0,w:s.res.w.includes(v)?1:0,lab:s.res.lab&&s.res.lab[v]||'',sh:shown,r:s.res.l.slice(0,2),m:mode==='solo'?'솔로':'온라인'});
+  const rv=mode==='solo'&&!G7(s)&&s.rv&&s.rv.hn===s.hn&&s.rv.l.length?s.rv.l.slice():null;
+  if(mode==='solo'&&!G7(s)&&coachMode()!=='off')coachStat(s,v,rv||[]);
+  hist.unshift({k:key,hn:s.hn,eq,rv,g:G7(s)?1:0,t:Date.now(),h:me.h.slice(),bd:s.bd.slice(),net:me.c-st,f:me.f?1:0,w:s.res.w.includes(v)?1:0,lab:s.res.lab&&s.res.lab[v]||'',sh:shown,r:s.res.l.slice(0,2),m:mode==='solo'?'솔로':'온라인'});
   hist=hist.slice(0,80);try{localStorage.setItem('hd-hist',JSON.stringify(hist))}catch(e){}
   if(!$('histOv').hidden)renderHist();
 }
@@ -1120,14 +1272,16 @@ function renderHist(){
       return`<tr class="${p.o?'gone':''}"><td>${esc(p.n)}${j===view.v&&view.mine?' (나)':''}${p.left?' · 나감':p.o?' · 탈락':''}</td><td>${c0}</td><td>${now}</td><td class="${d>0?'up':d<0?'dn':''}">${sign(d)}</td></tr>`}).join('');
     if(s.tour&&s.out&&s.out.length)h+=`<h2>탈락 순위</h2><p class="note" style="margin-top:4px">${s.out.slice().sort((a,b)=>a.pl-b.pl).map(r=>`${r.pl}위 ${esc(r.n)}`).join(' · ')}</p>`;
     h+=`<h2>칩 현황</h2><table class="ctab"><thead><tr><th>이름</th><th>시작 칩</th><th>현재 칩</th><th>누적</th></tr></thead><tbody>${rows}</tbody></table><p class="note" style="margin-top:4px">현재 칩은 이번 판에 건 칩을 포함한 금액입니다. 누적은 시작 칩 대비 늘거나 준 칩입니다.</p>`}
+  h+=coachReport();
   h+=`<h2 style="margin-top:18px">내 핸드 기록</h2>`;
   if(!hist.length)h+='<p class="note">아직 끝난 핸드가 없습니다. 한 판이 끝나면 내 카드와 결과가 여기에 쌓입니다.</p>';
   else h+=`<ul class="hist">${hist.map(x=>`<li><div class="hl"><b>${x.m}${x.g?' 세븐 포커':''} 핸드 #${x.hn}</b><span class="${x.net>0?'w':x.net<0?'l':''}">${x.w?'승리 ':x.f?'폴드 ':''}${sign(x.net)}</span></div>
     <div class="cs">${x.h.map(c=>cardH(c)).join('')}${x.g?'':`<i class="sep">보드</i>${x.bd.length?x.bd.map(c=>cardH(c)).join(''):'<small>없음</small>'}`}</div>
     ${x.lab?`<small>내 족보 · ${esc(x.lab)}</small>`:''}${x.eq&&x.eq.l?`<small class="eqs">내 승률 · ${x.eq.l.map(e=>`<span class="${e.n===x.eq.ai?'ai':''}">${{0:'프리플랍',3:'플랍',4:'턴'}[e.n]} ${e.e}%${e.n===x.eq.ai?' (올인 시점)':''}</span>`).join(' → ')} → 결과 ${x.w?'승리':'패배'}</small>`:''}${x.sh.length?`<small>상대 공개 패 · ${x.sh.map(o=>`${esc(o.n)} ${o.h.map(c=>(c[0]==='T'?'10':c[0])+SYM[c[1]]+'\uFE0E').join(' ')}${o.l?' ('+esc(o.l)+')':''}`).join(' · ')}</small>`:''}
-    <small>${x.r.map(esc).join(' · ')}</small></li>`).join('')}</ul><div class="row" style="margin-top:12px"><button class="alt" id="histClr">핸드 기록 지우기</button></div>`;
+    <small>${x.r.map(esc).join(' · ')}</small>${x.rv?reviewHTML(x.rv,false):''}</li>`).join('')}</ul><div class="row" style="margin-top:12px"><button class="alt" id="histClr">핸드 기록 지우기</button></div>`;
   $('histBody').innerHTML=h;
   if($('histClr'))$('histClr').onclick=()=>{hist=[];try{localStorage.removeItem('hd-hist')}catch(e){}renderHist()};
+  if($('cstClr'))$('cstClr').onclick=()=>{cstats=[];try{localStorage.removeItem('hd-cstat')}catch(e){}renderHist()};
 }
 let histFrom=null;
 $('histBtn').onclick=e=>{histFrom=e.currentTarget;renderHist();$('histOv').hidden=false;$('histX').focus()};
